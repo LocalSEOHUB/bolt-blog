@@ -42,15 +42,35 @@ save in the CMS (commits to `main`), then separately open Bolt.new and click Pub
 There is no GitHub Actions workflow and no repository secrets involved in the Bolt path
 either way.
 
-### Why the npm `postbuild` hook matters
+### Confirmed: Bolt's Publish does NOT run the `postbuild` Pagefind step
 
-Whatever builds this project needs to run `npm run build` rather than `astro build`
-directly, so the `postbuild` script fires: npm runs `pagefind --site dist` right after
-Astro finishes, and the search index ends up inside `dist/` before it gets published. No
-extra build step to configure, and no way to deploy a site whose search index is stale.
-Whether Bolt's Publish action actually runs the full `npm run build` (postbuild
-included) rather than just `astro build` has not been checked — if search ever comes up
-empty on the live site, start there.
+Checked 2026-09-24 after enabling `FEATURES.search`: `/pagefind/pagefind-ui.js` 404s on
+the live site even though a local `npm run build` produces it fine. The same 404 was
+independently confirmed on `localsme.bolt.host` (the LocalSME fork of this repo, also
+Bolt-hosted) — this is a platform-wide Bolt.new limitation, not specific to either repo,
+and not something a script change can fix from inside the repo (most likely:
+WebContainer's browser-sandboxed Node can't run Pagefind's compiled Rust binary, so the
+`postbuild` script silently never completes, regardless of whether the runner even
+reaches it).
+
+**Workaround in place: the Pagefind index is committed as a static asset.** Unlike
+`dist/`, `public/` is not gitignored and is what Astro copies verbatim into `dist/`
+during the (working) `astro build` step — no native binary execution required for that
+part. So `public/pagefind/` in this repo holds a pre-built snapshot of the index,
+regenerated and committed by hand:
+
+```
+npm run build                        # regenerates dist/pagefind from current content
+rm -rf public/pagefind
+cp -r dist/pagefind public/pagefind
+git add public/pagefind && git commit -m "Refresh Pagefind index" && git push
+```
+
+**This must be re-run and re-pushed before every Bolt Publish that adds/edits/removes a
+post**, in addition to the existing CMS-save → reopen-Bolt → Publish flow above —
+otherwise search results go stale (or, before the index existed at all, 404 outright).
+If Bolt's own build ever does manage to run `postbuild` successfully in the future, it
+would just overwrite this snapshot with an equally fresh one — harmless either way.
 
 ## What's configurable, and where
 
