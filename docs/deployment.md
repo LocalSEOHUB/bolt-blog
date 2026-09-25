@@ -1,57 +1,58 @@
 # Deployment
 
-> **Verified.** This page describes Bolt.new/bolt.host, which is what's actually live at
-> `creativedigitalgrowth.bolt.host` — not the Cloudflare Pages mechanism this page
-> described before (inherited unmodified from the template this repo was copied from,
-> `cloudflare-blog`). **Saving a post in the CMS does not update the live site by
-> itself** — see below.
+> **Not yet deployed.** This page describes Bolt.new/bolt.host, the intended host —
+> carried over from the project this repo was forked from, which *is* live there — but
+> **this fork has not itself been imported into Bolt.new or published**. Nothing below
+> under "How it works" has been verified against this specific repo yet; treat it as the
+> expected behaviour, not a confirmed one, until it is. **Saving a post in the CMS will
+> not update the live site by itself once one exists** — see below.
 
-**GitHub repo:** `CreativeDigitalGrowth/lovable-blog` — public, pushed, what the CMS
-commits to. **Bolt.new project:** imported from that repo via the
-`https://bolt.new/~/github.com/CreativeDigitalGrowth/lovable-blog` URL, then published
-from Bolt's own editor to `https://creativedigitalgrowth.bolt.host`.
+**GitHub repo:** `LocalSEOHUB/bolt-blog` — public, pushed, what the CMS commits to.
+**Bolt.new project:** not yet created. Once it is, it would be imported via the
+`https://bolt.new/~/github.com/LocalSEOHUB/bolt-blog` URL, then published from Bolt's
+own editor to the assigned `<project>.bolt.host` URL.
 
 ## How it works
 
 ```
-Confirmed:
-  bolt.new/~/github.com/CreativeDigitalGrowth/lovable-blog
+Expect this (confirmed on the project this was forked from, unverified here):
+  bolt.new/~/github.com/LocalSEOHUB/bolt-blog
     └─ Bolt.new imports the repo into a WebContainer-based editor session
        └─ user clicks "Publish" inside Bolt's editor
           └─ Bolt builds and deploys the current in-editor workspace to
-             https://creativedigitalgrowth.bolt.host
+             the assigned <project>.bolt.host URL
 
-  Bolt.new → GitHub push-back is real, not just a one-time import snapshot:
-  minutes after import, a commit ("Updated package-lock.json", 2026-09-09 17:56,
-  authored as CreativeDigitalGrowth via GitHub's own committer identity) landed on
-  `main` reflecting an `npm install` Bolt ran inside its own WebContainer. Bolt
-  maintains a live, writable connection back to this GitHub repo.
+  Bolt.new → GitHub push-back is real on the project this was forked from, not just a
+  one-time import snapshot: minutes after import, a commit ("Updated
+  package-lock.json") landed on `main`, authored via GitHub's own committer identity,
+  reflecting an `npm install` Bolt ran inside its own WebContainer. Bolt maintains a
+  live, writable connection back to the GitHub repo it imports.
 
-Confirmed — the reverse direction does NOT auto-deploy:
+Expect this too — the reverse direction does NOT auto-deploy:
   git push to main from outside Bolt (e.g. a CMS save)
     └─ does NOT republish bolt.host by itself, unlike Cloudflare/Netlify's Git
-       integrations. Reproduced 2026-09-09: a CMS save landed as commit e432c0f
-       ("Create Post "test"") on GitHub within seconds, but the live site kept
-       showing only the original placeholder post with no new build triggered.
+       integrations. Reproduced on the project this was forked from: a CMS save landed
+       as a commit on GitHub within seconds, but the live site kept showing only the
+       previous content with no new build triggered.
     └─ the fix is to reopen the project in Bolt.new and click "Publish" again —
        that pulls the latest `main` into the editor session and republishes it
 ```
 
-**So publishing a CMS post is a two-step process here, unlike every other sibling**:
-save in the CMS (commits to `main`), then separately open Bolt.new and click Publish.
-There is no GitHub Actions workflow and no repository secrets involved in the Bolt path
-either way.
+**So publishing a CMS post will be a two-step process here, unlike every other
+sibling**: save in the CMS (commits to `main`), then separately open Bolt.new and click
+Publish. There is no GitHub Actions workflow and no repository secrets involved in the
+Bolt path either way.
 
-### Confirmed: Bolt's Publish does NOT run the `postbuild` Pagefind step
+### Confirmed (on the project this was forked from): Bolt's Publish does NOT run the `postbuild` Pagefind step
 
-Checked 2026-09-24 after enabling `FEATURES.search`: `/pagefind/pagefind-ui.js` 404s on
-the live site even though a local `npm run build` produces it fine. The same 404 was
-independently confirmed on `localsme.bolt.host` (the LocalSME fork of this repo, also
-Bolt-hosted) — this is a platform-wide Bolt.new limitation, not specific to either repo,
-and not something a script change can fix from inside the repo (most likely:
-WebContainer's browser-sandboxed Node can't run Pagefind's compiled Rust binary, so the
-`postbuild` script silently never completes, regardless of whether the runner even
-reaches it).
+After enabling `FEATURES.search`, `/pagefind/pagefind-ui.js` 404ed on the live sites of
+both the project this was forked from and its earlier `LocalSME` fork, even though a
+local `npm run build` produces it fine in each — this is a platform-wide Bolt.new
+limitation, not specific to any one repo, and not something a script change can fix from
+inside the repo (most likely: WebContainer's browser-sandboxed Node can't run
+Pagefind's compiled Rust binary, so the `postbuild` script silently never completes,
+regardless of whether the runner even reaches it). Expect the same here once this fork
+is published.
 
 **Workaround in place: the Pagefind index is committed as a static asset.** Unlike
 `dist/`, `public/` is not gitignored and is what Astro copies verbatim into `dist/`
@@ -93,7 +94,7 @@ A smoke test against the live site is the check that actually matters — it tes
 visitors get rather than what the local build produced:
 
 ```bash
-B=https://creativedigitalgrowth.bolt.host
+B=https://localseohub.bolt.host   # swap in the real <project>.bolt.host URL once one exists
 for p in "" "blog/" "about/" "contact/" "search/" "admin/" "rss.xml" "sitemap-index.xml" "pagefind/pagefind-ui.js"; do
   echo "$(curl -s -o /dev/null -w '%{http_code}' -L "$B/$p")  /$p"
 done
@@ -106,7 +107,7 @@ All should return `200`. Then confirm nothing leaked:
 curl -s -o /dev/null -w '%{http_code}\n' -L "$B/blog/<draft-slug>/"   # expect 404
 
 # no root-absolute internal references
-curl -s -L "$B/" | grep -ohE 'https?://[^"]+' | grep -v 'creativedigitalgrowth.bolt.host' | sort -u
+curl -s -L "$B/" | grep -ohE 'https?://[^"]+' | grep -v 'localseohub.bolt.host' | sort -u
 ```
 
 ## Rollback
@@ -139,19 +140,18 @@ draft exclusion. Use `preview` before assuming a deploy will behave.
 
 Two independent access paths, not one.
 
-**GitHub.** Pushing requires write access to `CreativeDigitalGrowth/lovable-blog`.
+**GitHub.** Pushing requires write access to `LocalSEOHUB/bolt-blog`.
 Changing repository settings — Discussions, collaborators, and which GitHub Apps are
-installed — requires **admin**, held by `CreativeDigitalGrowth`. The `mohiseen-aumni`
-account has Write only — same pattern as the sibling GitHub Pages repo.
+installed — requires **admin**, held by `LocalSEOHUB`.
 
 ```bash
-gh api repos/CreativeDigitalGrowth/lovable-blog --jq '.permissions'
+gh api repos/LocalSEOHUB/bolt-blog --jq '.permissions'
 ```
 
-**Bolt.new.** Separately, whoever is signed into the Bolt.new account that imported and
-published this project controls what's actually live — republishing, and any build/env
-settings Bolt exposes. GitHub write access alone cannot make bolt.host redeploy if
-pushes turn out not to sync automatically (see above); Bolt account access alone cannot
-change what code exists in the GitHub repo unless that account also pushes back to it.
-Both matter, independently — and which Bolt.new account holds this project hasn't been
-recorded here yet.
+**Bolt.new.** Separately, once a project exists, whoever is signed into the Bolt.new
+account that imported and published it controls what's actually live — republishing,
+and any build/env settings Bolt exposes. GitHub write access alone cannot make bolt.host
+redeploy if pushes turn out not to sync automatically (see above); Bolt account access
+alone cannot change what code exists in the GitHub repo unless that account also pushes
+back to it. Both matter, independently — and which Bolt.new account will hold this
+project hasn't been decided yet.
